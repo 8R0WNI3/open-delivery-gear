@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - .github/renovate.json5
+      - .github/deps.yaml
       - .github/workflows/deps.yaml
   push:
     branches:
@@ -32,10 +33,9 @@ permissions:
   contents: read
 
 env:
-  # Compatibility mode: deps translates the Renovate config in memory instead of
-  # reading a .deps.yaml, so .github/renovate.json5 stays the single source of
-  # truth. A Renovate file name here turns --renovate on.
-  DEPS_CONFIG: .github/renovate.json5
+  # Native Deps config (a .yaml extension loads both files; a .json5 name turns
+  # on --renovate compatibility mode which cannot handle the OCM datasources).
+  DEPS_CONFIG: .github/deps.yaml
 
 jobs:
   deps:
