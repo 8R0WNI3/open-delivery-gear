@@ -21,7 +21,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: dashboards
-          image: opensearchproject/opensearch-dashboards:2.19.2
+          image: opensearchproject/opensearch-dashboards:2.19.7@sha256:a8e6342868fe56d9443786793708edcc8bbd6b8a58b62392e148d0051683fa59
           imagePullPolicy: IfNotPresent
           env:
             - name: OPENSEARCH_HOSTS
