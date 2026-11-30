@@ -121,7 +121,7 @@
         '/^release-/',
       ],
       matchFileNames: [
-        '.ocm/base-component.yaml',
+        '.ocm/component-constructor.yaml',
       ],
       matchDepNames: [
         'ocm.software/open-delivery-gear/core',
@@ -135,7 +135,7 @@
         '/^release-/',
       ],
       matchFileNames: [
-        '.ocm/base-component.yaml',
+        '.ocm/component-constructor.yaml',
       ],
       matchDepNames: [
         'ocm.software/open-delivery-gear/core',
@@ -149,6 +149,15 @@
       enabled: false,
     },
   ],
+  postUpgradeTasks: {
+    commands: [
+      // sync the `version:` of resources in .ocm/component-constructor.yaml with the
+      // imageReference updated by the customManager below (e.g. envoy-gateway, envoy-proxy)
+      'python3 .ci/renovate-sync-ocm',
+    ],
+    fileFilters: ['.ocm/component-constructor.yaml'],
+    executionMode: 'branch',
+  },
   // Fetch OCM component versions from the OCI registry tags list endpoint.
   // The GCP Artifact Registry tags/list response groups tags under manifest
   // digests; the JSON transform flattens them into Renovate's releases format.
@@ -165,7 +174,7 @@
     {
       customType: 'regex',
       managerFilePatterns: [
-        '.ocm/base-component.yaml',
+        '.ocm/component-constructor.yaml',
       ],
       matchStrings: [
         'imageReference:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?',
@@ -177,11 +186,11 @@
       // reads OCI tags from the Artifact Registry tags/list endpoint.
       // NOTE: the matchStrings regex assumes componentName/name/version appear
       // on consecutive lines in that exact order with no blank lines between
-      // them. If the field order or formatting in base-component.yaml changes,
+      // them. If the field order or formatting in component-constructor.yaml changes,
       // this match will silently stop working.
       customType: 'regex',
       managerFilePatterns: [
-        '.ocm/base-component.yaml',
+        '.ocm/component-constructor.yaml',
       ],
       matchStrings: [
         'componentName:\\s*(?<depName>[^\\n]+)\\n\\s+name:[^\\n]+\\n\\s+version:\\s*(?<currentValue>[^\\n]+)',
