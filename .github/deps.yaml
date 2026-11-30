@@ -1,51 +1,147 @@
 version: 1
 
-# Native Deps config extending renovate.json5 compatibility-mode settings.
-# Used for features that have no Renovate equivalent in Deps compatibility mode:
-# customDatasources with templated URLs or JSONata transformTemplates are both
-# dropped by --renovate; the three OCM component datasources live here instead.
+# Native Deps config — the single source of truth for this repository.
 #
-# Deps reads DEPS_CONFIG; a .yaml extension disables --renovate so both files
-# are loaded independently. renovate.json5 handles everything else.
-extends:
-  - .github/renovate.json5
+# renovate.json5 is kept for reference / Renovate fallback but is no longer
+# read by Deps: a .yaml DEPS_CONFIG disables --renovate compatibility mode.
+# Features that compatibility mode cannot handle (templated datasource URLs,
+# JSONata transformTemplates) live here as native customDatasources.
 
+minimumReleaseAge: 7 days
+branchPrefix: renovate/
+pin: digest
+prConcurrentLimit: 0
+prHourlyLimit: 0
+automerge: false
+automergeType: pr
+rebaseWhen: behind-base-branch
+dashboard:
+  enabled: true
+
+baseBranches:
+  - main
+  - /^release-/
+
+ignorePaths: []
+
+rules:
+  # Lock-file maintenance does not benefit from the 7-day age gate.
+  - depTypes: [lockFileMaintenance]
+    minimumReleaseAge: 0
+
+  - updateTypes: [patch]
+    automerge: true
+
+  - managers: [github-actions]
+    automerge: true
+
+  # gardener/cc-utils is a GitHub Action tracked via its tag; skip it.
+  - managers: [github-actions]
+    names: [gardener/cc-utils]
+    ignore: true
+
+  # Envoy gateway-helm and gateway images: strip the leading `v` only for
+  # comparison purposes; the tag is written as-is (semver handles v-prefixed
+  # tags natively, so extractVersion is not required here).
+  - names:
+      - docker.io/envoyproxy/gateway-helm
+      - docker.io/envoyproxy/gateway
+    versioning: semver
+
+  # Envoy proxy ships `distroless-v1.40.2` tags; strip the prefix so semver
+  # comparison works, and disable the age gate (frequent patch releases).
+  - names:
+      - docker.io/envoyproxy/envoy
+    versioning: semver
+    extractVersion: '^distroless-(?P<version>.+)$'
+    minimumReleaseAge: 0
+
+  # OCM component references: auto-merge bumps (including rc), no age gate,
+  # and dashboardApproval for majors.
+  - names:
+      - ocm.software/open-delivery-gear/core
+      - ocm.software/open-delivery-gear/observability
+      - ocm.software/open-delivery-gear/ui
+    allow: '/^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$/'
+    minimumReleaseAge: 0
+    automerge: true
+
+  - names:
+      - ocm.software/open-delivery-gear/core
+      - ocm.software/open-delivery-gear/observability
+      - ocm.software/open-delivery-gear/ui
+    updateTypes: [major]
+    dashboardApproval: true
+
+  # Disable all updates on release branches by default …
+  - baseBranches: [/^release-/]
+    ignore: true
+
+  # … except patch bumps of OCM component references on release branches
+  # (minor and major stay off).
+  - baseBranches: [/^release-/]
+    paths: [.ocm/component-constructor.yaml]
+    names:
+      - ocm.software/open-delivery-gear/core
+      - ocm.software/open-delivery-gear/observability
+      - ocm.software/open-delivery-gear/ui
+    updateTypes: [patch]
+    ignore: false
+
+  - baseBranches: [/^release-/]
+    paths: [.ocm/component-constructor.yaml]
+    names:
+      - ocm.software/open-delivery-gear/core
+      - ocm.software/open-delivery-gear/observability
+      - ocm.software/open-delivery-gear/ui
+    updateTypes: [major, minor]
+    ignore: true
+
+  # Sync version: in .ocm/component-constructor.yaml after imageReference bumps.
+  - paths: [.ocm/component-constructor.yaml]
+    postUpgradeTasks:
+      commands: [python3 .ci/renovate-sync-ocm]
+      files: [.ocm/component-constructor.yaml]
+      executionMode: branch
+
+# Fetch OCM component versions from the GCP Artifact Registry tags/list endpoint.
+# The response groups tags under manifest digests: {"manifest": {"<sha>": {"tag": ["v1.2.3"]}, ...}}
+# Deps' jq subset .manifest[].tag[] flattens them into a version list.
 customDatasources:
   ocm-core:
     url: https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/ocm.software/open-delivery-gear/core/tags/list
     format: json
-    # GAR tags/list response: {"manifest": {"<sha>": {"tag": ["v1.2.3"]}, ...}}
     versions: .manifest[].tag[]
-    versionRegex: '^(?P<version>.+)$'
   ocm-observability:
     url: https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/ocm.software/open-delivery-gear/observability/tags/list
     format: json
     versions: .manifest[].tag[]
-    versionRegex: '^(?P<version>.+)$'
   ocm-ui:
     url: https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/ocm.software/open-delivery-gear/ui/tags/list
     format: json
     versions: .manifest[].tag[]
-    versionRegex: '^(?P<version>.+)$'
 
+# Custom regex managers for files Deps' built-in managers don't handle.
 custom:
-  - files:
-      - .ocm/component-constructor.yaml
-    # Matches componentName/name/version triplets in componentReferences entries.
-    # The datasource key is the component name (e.g. ocm-core for ocm.software/open-delivery-gear/core).
-    match: 'componentName:\s*ocm\.software/open-delivery-gear/core\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
-    datasource: ocm-core
-    depName: ocm.software/open-delivery-gear/core
+  # Docker image references in component-constructor.yaml (imageReference: field).
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)imageReference:\s*(?P<name>[^:\s]+):(?P<version>[^@\s]+)(?:@(?P<digest>sha256:[a-f0-9]+))?'
+    datasource: docker
+
+  # OCM componentReferences: match componentName/name/version triplets.
+  # (?m) makes ^ and $ anchor to lines; \s+ matches the two-space indentation.
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/core\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
+    datasource: custom.ocm-core
+    name: ocm.software/open-delivery-gear/core
     versioning: semver
-  - files:
-      - .ocm/component-constructor.yaml
-    match: 'componentName:\s*ocm\.software/open-delivery-gear/observability\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
-    datasource: ocm-observability
-    depName: ocm.software/open-delivery-gear/observability
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/observability\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
+    datasource: custom.ocm-observability
+    name: ocm.software/open-delivery-gear/observability
     versioning: semver
-  - files:
-      - .ocm/component-constructor.yaml
-    match: 'componentName:\s*ocm\.software/open-delivery-gear/ui\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
-    datasource: ocm-ui
-    depName: ocm.software/open-delivery-gear/ui
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/ui\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
+    datasource: custom.ocm-ui
+    name: ocm.software/open-delivery-gear/ui
     versioning: semver
