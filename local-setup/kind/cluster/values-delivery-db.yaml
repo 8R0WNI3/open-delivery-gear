@@ -6,7 +6,7 @@ auth:
 image:
   registry: europe-docker.pkg.dev/gardener-project/releases
   repository: odg/postgres
-  tag: 16.8.0
+  tag: 16.8.0@sha256:100e58711ecf2cf222d8e3a03dc9cf57e5352661df5297a84c11a155a3a70b55
 
 global:
   security:
