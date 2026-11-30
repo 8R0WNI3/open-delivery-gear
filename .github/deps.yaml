@@ -100,20 +100,20 @@ rules:
       files: [.ocm/component-constructor.yaml]
       executionMode: branch
 
-# Fetch OCM component versions from the GCP Artifact Registry tags/list endpoint.
+# Fetch OCM component versions from the GHCR tags/list endpoint.
 # The response groups tags under manifest digests: {"manifest": {"<sha>": {"tag": ["v1.2.3"]}, ...}}
 # Deps' jq subset .manifest[].tag[] flattens them into a version list.
 customDatasources:
   ocm-core:
-    url: https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/ocm.software/open-delivery-gear/core/tags/list
+    url: https://ghcr.io/v2/open-component-model/component-descriptors/ocm.software/open-delivery-gear/core/tags/list
     format: json
     versions: .manifest[].tag[]
   ocm-observability:
-    url: https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/ocm.software/open-delivery-gear/observability/tags/list
+    url: https://ghcr.io/v2/open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability/tags/list
     format: json
     versions: .manifest[].tag[]
   ocm-ui:
-    url: https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/ocm.software/open-delivery-gear/ui/tags/list
+    url: https://ghcr.io/v2/open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui/tags/list
     format: json
     versions: .manifest[].tag[]
 
