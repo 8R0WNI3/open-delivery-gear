@@ -25,10 +25,6 @@ baseBranches:
 ignorePaths: []
 
 rules:
-  # Lock-file maintenance does not benefit from the 7-day age gate.
-  - depTypes: [lockFileMaintenance]
-    minimumReleaseAge: 0
-
   - updateTypes: [patch]
     automerge: true
 
