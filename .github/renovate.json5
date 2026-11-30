@@ -165,17 +165,6 @@
     {
       customType: 'regex',
       managerFilePatterns: [
-        '.github/workflows/renovate.yml',
-      ],
-      matchStrings: [
-        "renovate-version:\\s*'(?<currentValue>[^'@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?'",
-      ],
-      depNameTemplate: 'ghcr.io/renovatebot/renovate',
-      datasourceTemplate: 'docker',
-    },
-    {
-      customType: 'regex',
-      managerFilePatterns: [
         '.ocm/base-component.yaml',
       ],
       matchStrings: [
