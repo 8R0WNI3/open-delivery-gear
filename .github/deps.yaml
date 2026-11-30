@@ -55,17 +55,17 @@ rules:
   # OCM component references: auto-merge bumps (including rc), no age gate,
   # and dashboardApproval for majors.
   - names:
-      - ocm.software/open-delivery-gear/core
-      - ocm.software/open-delivery-gear/observability
-      - ocm.software/open-delivery-gear/ui
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
     allow: '/^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$/'
     minimumReleaseAge: 0
     automerge: true
 
   - names:
-      - ocm.software/open-delivery-gear/core
-      - ocm.software/open-delivery-gear/observability
-      - ocm.software/open-delivery-gear/ui
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
     updateTypes: [major]
     dashboardApproval: true
 
@@ -78,18 +78,18 @@ rules:
   - baseBranches: [/^release-/]
     paths: [.ocm/component-constructor.yaml]
     names:
-      - ocm.software/open-delivery-gear/core
-      - ocm.software/open-delivery-gear/observability
-      - ocm.software/open-delivery-gear/ui
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
     updateTypes: [patch]
     ignore: false
 
   - baseBranches: [/^release-/]
     paths: [.ocm/component-constructor.yaml]
     names:
-      - ocm.software/open-delivery-gear/core
-      - ocm.software/open-delivery-gear/observability
-      - ocm.software/open-delivery-gear/ui
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+      - open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
     updateTypes: [major, minor]
     ignore: true
 
@@ -100,23 +100,6 @@ rules:
       files: [.ocm/component-constructor.yaml]
       executionMode: branch
 
-# Fetch OCM component versions from the GHCR tags/list endpoint.
-# The response groups tags under manifest digests: {"manifest": {"<sha>": {"tag": ["v1.2.3"]}, ...}}
-# Deps' jq subset .manifest[].tag[] flattens them into a version list.
-customDatasources:
-  ocm-core:
-    url: https://ghcr.io/v2/open-component-model/component-descriptors/ocm.software/open-delivery-gear/core/tags/list
-    format: json
-    versions: .manifest[].tag[]
-  ocm-observability:
-    url: https://ghcr.io/v2/open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability/tags/list
-    format: json
-    versions: .manifest[].tag[]
-  ocm-ui:
-    url: https://ghcr.io/v2/open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui/tags/list
-    format: json
-    versions: .manifest[].tag[]
-
 # Custom regex managers for files Deps' built-in managers don't handle.
 custom:
   # Docker image references in component-constructor.yaml (imageReference: field).
@@ -124,20 +107,24 @@ custom:
     match: '(?m)imageReference:\s*(?P<name>[^:\s]+):(?P<version>[^@\s]+)(?:@(?P<digest>sha256:[a-f0-9]+))?'
     datasource: docker
 
-  # OCM componentReferences: match componentName/name/version triplets.
-  # (?m) makes ^ and $ anchor to lines; \s+ matches the two-space indentation.
+  # OCM componentReferences: use the docker datasource against ghcr.io so that
+  # Deps handles GHCR auth automatically via the workflow token. The image name
+  # is the full path under ghcr.io (minus the host, which registryUrl supplies).
   - files: [.ocm/component-constructor.yaml]
     match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/core\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
-    datasource: custom.ocm-core
-    name: ocm.software/open-delivery-gear/core
+    datasource: docker
+    registryUrl: https://ghcr.io
+    name: open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
     versioning: semver
   - files: [.ocm/component-constructor.yaml]
     match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/observability\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
-    datasource: custom.ocm-observability
-    name: ocm.software/open-delivery-gear/observability
+    datasource: docker
+    registryUrl: https://ghcr.io
+    name: open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
     versioning: semver
   - files: [.ocm/component-constructor.yaml]
     match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/ui\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
-    datasource: custom.ocm-ui
-    name: ocm.software/open-delivery-gear/ui
+    datasource: docker
+    registryUrl: https://ghcr.io
+    name: open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
     versioning: semver
