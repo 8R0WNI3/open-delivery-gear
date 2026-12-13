@@ -9,7 +9,8 @@ A GitHub issue always comprises **all findings** of a single **finding type**
 for an [artefact group](#artefact-groups) which are due in the same
 **sprint**. This behaviour can be changed to create one GitHub issue per
 finding (no grouping) instead by setting the `enable_per_finding` flag in the
-respective findings configuration.
+respective findings configuration. By default, a sprint is one day long (see
+[sprints](../reference/20-sprints-config.md)).
 
 ## How it works
 
